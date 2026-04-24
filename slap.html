@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hand Slap: Reflex Duel</title>
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #ff00ff;
+            --success: #00ff88;
+            --error: #ff0055;
+            --bg: #05050a;
+            --panel: rgba(20, 20, 35, 0.9);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 80vh;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #05050a 100%);
+            border-radius: 20px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5), inset 0 0 100px rgba(0, 242, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* UI Elements */
+        .hud {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .score-box {
+            text-align: center;
+            background: var(--panel);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 1px solid var(--primary);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.2);
+        }
+
+        .score-val {
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--primary);
+            display: block;
+        }
+
+        #turn-indicator {
+            position: absolute;
+            top: 120px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--secondary);
+            text-shadow: 0 0 10px var(--secondary);
+            text-align: center;
+        }
+
+        /* The Arena */
+        #arena {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            align-items: center;
+            perspective: 1000px;
+        }
+
+        .hand {
+            font-size: 6rem;
+            position: relative;
+            transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));
+            cursor: pointer;
+        }
+
+        #ai-hand { transform: rotate(180deg); }
+        
+        /* Animations */
+        .slap-anim { animation: slapMove 0.15s ease-in-out; }
+        .escape-anim { transform: translateX(150px) rotate(200deg) !important; opacity: 0.5; }
+        .ai-escape-anim { transform: translateX(-150px) rotate(160deg) !important; opacity: 0.5; }
+
+        @keyframes slapMove {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-100px) scale(1.2); }
+            100% { transform: translateY(0); }
+        }
+
+        @keyframes slapMoveAI {
+            0% { transform: rotate(180deg) translateY(0); }
+            50% { transform: rotate(180deg) translateY(-100px) scale(1.2); }
+            100% { transform: rotate(180deg) translateY(0); }
+        }
+
+        .ai-slap-anim { animation: slapMoveAI 0.15s ease-in-out; }
+
+        /* Feedback */
+        #feedback {
+            position: absolute;
+            font-size: 3rem;
+            font-weight: 900;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 20;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        #reaction-time {
+            position: absolute;
+            top: 55%;
+            font-size: 1rem;
+            color: var(--primary);
+            opacity: 0;
+        }
+
+        #combo-text {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            font-size: 1.5rem;
+            color: #ffcc00;
+            font-weight: bold;
+            font-style: italic;
+            display: none;
+        }
+
+        /* Overlay/Menu */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            border-radius: 20px;
+        }
+
+        .btn {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 12px 30px;
+            margin: 10px;
+            font-size: 1.1rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            font-weight: bold;
+            min-width: 200px;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: black;
+            box-shadow: 0 0 20px var(--primary);
+        }
+
+        .difficulty-btns {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        #countdown {
+            font-size: 8rem;
+            font-weight: 900;
+            color: var(--secondary);
+            display: none;
+        }
+
+        .shake { animation: screenShake 0.2s; }
+        @keyframes screenShake {
+            0% { transform: translate(1px, 1px); }
+            20% { transform: translate(-3px, 0); }
+            40% { transform: translate(3px, 2px); }
+            60% { transform: translate(-3px, 1px); }
+            80% { transform: translate(3px, -1px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        .flash-red { background: rgba(255, 0, 85, 0.2) !important; }
+        .flash-green { background: rgba(0, 255, 136, 0.2) !important; }
+    </style>
+</head>
+<body onclick="handleInput()">
+
+    <div id="game-wrapper">
+        <div class="hud">
+            <div class="score-box">
+                AI
+                <span id="ai-score" class="score-val">0</span>
+            </div>
+            <div class="score-box">
+                YOU
+                <span id="player-score" class="score-val">0</span>
+            </div>
+        </div>
+
+        <div id="turn-indicator">Waiting...</div>
+        <div id="combo-text">COMBO X2</div>
+
+        <div id="arena">
+            <div id="feedback">HIT!</div>
+            <div id="reaction-time">200ms</div>
+            
+            <div id="ai-hand" class="hand">✋</div>
+            <div id="player-hand" class="hand">✋</div>
+        </div>
+
+        <div id="start-menu" class="overlay">
+            <h1 style="color: var(--primary); letter-spacing: 5px;">HAND SLAP</h1>
+            <p>Select Difficulty</p>
+            <div class="difficulty-btns">
+                <button class="btn" onclick="startGame('easy')">Easy</button>
+                <button class="btn" onclick="startGame('medium')">Medium</button>
+                <button class="btn" onclick="startGame('hard')">Hard</button>
+            </div>
+        </div>
+
+        <div id="countdown-overlay" class="overlay" style="display: none;">
+            <div id="countdown">3</div>
+        </div>
+
+        <div id="game-over" class="overlay" style="display: none;">
+            <h2 id="winner-text" style="font-size: 3rem;">HUMAN WINS</h2>
+            <button class="btn" onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        let scores = { player: 0, ai: 0 };
+        let attacker = 'player'; // 'player' or 'ai'
+        let canAction = false;
+        let aiReactionTimeout = null;
+        let combo = 0;
+        let difficultySettings = {
+            easy: { aiEscapeChance: 0.3, aiSlapDelay: [1500, 3000], aiReaction: 600 },
+            medium: { aiEscapeChance: 0.5, aiSlapDelay: [800, 2000], aiReaction: 400 },
+            hard: { aiEscapeChance: 0.8, aiSlapDelay: [400, 1200], aiReaction: 250 }
+        };
+        let currentDiff = 'medium';
+        let startTime = 0;
+        let isGameOver = false;
+
+        // Audio Context (Synthesized sounds)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function startGame(diff) {
+            currentDiff = diff;
+            document.getElementById('start-menu').style.display = 'none';
+            document.getElementById('countdown-overlay').style.display = 'flex';
+            
+            let count = 3;
+            const cdEl = document.getElementById('countdown');
+            cdEl.style.display = 'block';
+            cdEl.innerText = count;
+
+            const timer = setInterval(() => {
+                count--;
+                if(count > 0) {
+                    cdEl.innerText = count;
+                    playSound(440, 'sine', 0.1);
+                } else if(count === 0) {
+                    cdEl.innerText = "GO!";
+                    playSound(880, 'sine', 0.2);
+                } else {
+                    clearInterval(timer);
+                    document.getElementById('countdown-overlay').style.display = 'none';
+                    initTurn();
+                }
+            }, 800);
+        }
+
+        function initTurn() {
+            if(isGameOver) return;
+            
+            const indicator = document.getElementById('turn-indicator');
+            const playerHand = document.getElementById('player-hand');
+            const aiHand = document.getElementById('ai-hand');
+
+            // Reset visual states
+            playerHand.classList.remove('escape-anim');
+            aiHand.classList.remove('ai-escape-anim');
+            canAction = true;
+            startTime = Date.now();
+
+            if (attacker === 'player') {
+                indicator.innerText = "YOUR TURN - SLAP!";
+                indicator.style.color = varToHex('--primary');
+                // AI Defense logic: AI will decide to pull hand away at a random time
+                const delay = Math.random() * 2000 + 500;
+                aiReactionTimeout = setTimeout(() => {
+                    if(attacker === 'player' && !isGameOver) {
+                        aiEscape();
+                    }
+                }, delay);
+            } else {
+                indicator.innerText = "AI TURN - GET READY!";
+                indicator.style.color = varToHex('--secondary');
+                // AI Attack logic
+                const settings = difficultySettings[currentDiff];
+                const delay = Math.random() * (settings.aiSlapDelay[1] - settings.aiSlapDelay[0]) + settings.aiSlapDelay[0];
+                aiReactionTimeout = setTimeout(() => {
+                    if(attacker === 'ai' && !isGameOver) {
+                        aiSlap();
+                    }
+                }, delay);
+            }
+        }
+
+        function handleInput() {
+            if(!canAction || isGameOver) return;
+
+            if (attacker === 'player') {
+                playerSlap();
+            } else {
+                playerEscape();
+            }
+        }
+
+        // PLAYER ATTACKS
+        function playerSlap() {
+            canAction = false;
+            clearTimeout(aiReactionTimeout);
+            
+            const slapTime = Date.now() - startTime;
+            const playerHand = document.getElementById('player-hand');
+            const aiHand = document.getElementById('ai-hand');
+            
+            playerHand.classList.add('slap-anim');
+            setTimeout(() => playerHand.classList.remove('slap-anim'), 200);
+
+            // Logic: Is the AI currently escaping?
+            if (aiHand.classList.contains('ai-escape-anim')) {
+                processResult('MISS', slapTime);
+            } else {
+                processResult('HIT', slapTime);
+            }
+        }
+
+        // AI DEFENDS (Autonomous)
+        function aiEscape() {
+            if(attacker !== 'player' || !canAction) return;
+            document.getElementById('ai-hand').classList.add('ai-escape-anim');
+            playSound(300, 'triangle', 0.1);
+        }
+
+        // PLAYER DEFENDS
+        function playerEscape() {
+            canAction = false;
+            document.getElementById('player-hand').classList.add('escape-anim');
+            playSound(300, 'triangle', 0.1);
+        }
+
+        // AI ATTACKS (Autonomous)
+        function aiSlap() {
+            if(attacker !== 'ai') return;
+            
+            const aiHand = document.getElementById('ai-hand');
+            aiHand.classList.add('ai-slap-anim');
+            setTimeout(() => aiHand.classList.remove('ai-slap-anim'), 200);
+
+            // Check if player escaped in time
+            const playerHand = document.getElementById('player-hand');
+            if (playerHand.classList.contains('escape-anim')) {
+                processResult('MISS');
+            } else {
+                processResult('HIT');
+            }
+        }
+
+        function processResult(type, time) {
+            const feedback = document.getElementById('feedback');
+            const reactEl = document.getElementById('reaction-time');
+            const wrapper = document.getElementById('game-wrapper');
+
+            feedback.innerText = type;
+            feedback.style.color = type === 'HIT' ? 'var(--success)' : 'var(--error)';
+            feedback.style.opacity = '1';
+            
+            if(time) {
+                reactEl.innerText = time + "ms";
+                reactEl.style.opacity = '1';
+            }
+
+            if (type === 'HIT') {
+                playSound(150, 'square', 0.2);
+                wrapper.classList.add('shake', 'flash-green');
+                if(attacker === 'player') {
+                    scores.player++;
+                    combo++;
+                } else {
+                    scores.ai++;
+                    combo = 0;
+                }
+            } else {
+                playSound(100, 'sine', 0.3);
+                wrapper.classList.add('flash-red');
+                attacker = attacker === 'player' ? 'ai' : 'player';
+                combo = 0;
+            }
+
+            updateUI();
+
+            setTimeout(() => {
+                feedback.style.opacity = '0';
+                reactEl.style.opacity = '0';
+                wrapper.classList.remove('shake', 'flash-green', 'flash-red');
+                checkWin();
+                if(!isGameOver) initTurn();
+            }, 1200);
+        }
+
+        function updateUI() {
+            document.getElementById('player-score').innerText = scores.player;
+            document.getElementById('ai-score').innerText = scores.ai;
+            
+            const comboEl = document.getElementById('combo-text');
+            if(combo > 1) {
+                comboEl.innerText = "COMBO X" + combo;
+                comboEl.style.display = 'block';
+            } else {
+                comboEl.style.display = 'none';
+            }
+        }
+
+        function checkWin() {
+            if(scores.player >= 5 || scores.ai >= 5) {
+                isGameOver = true;
+                const overEl = document.getElementById('game-over');
+                const winText = document.getElementById('winner-text');
+                overEl.style.display = 'flex';
+                winText.innerText = scores.player >= 5 ? "HUMAN WINS" : "AI WINS";
+                winText.style.color = scores.player >= 5 ? 'var(--primary)' : 'var(--error)';
+            }
+        }
+
+        function varToHex(varName) {
+            return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+        }
+
+        // Prevent double fire on mobile
+        window.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleInput();
+        }, {passive: false});
+
+    </script>
+</body>
+</html>

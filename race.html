@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Velocity: Apex Racer - Competitive AI</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #010105; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #overlay {
+            position: absolute; top: 20px; left: 20px; color: #0ff;
+            text-shadow: 0 0 10px #0ff; pointer-events: none; z-index: 10;
+        }
+        .stat-box { background: rgba(0, 0, 0, 0.7); padding: 10px 20px; border-radius: 8px; border: 1px solid #0ff; margin-bottom: 10px; }
+        .stat-label { font-size: 12px; color: #fff; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 28px; font-weight: bold; display: block; }
+        
+        #finish-screen {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(5, 5, 15, 0.95); color: white; padding: 40px 60px;
+            border: 2px solid #0ff; border-radius: 20px; text-align: center;
+            display: none; z-index: 100; box-shadow: 0 0 50px rgba(0, 255, 255, 0.5);
+        }
+        #result-msg { font-size: 48px; margin: 0 0 20px 0; text-transform: uppercase; letter-spacing: 5px; }
+        button {
+            padding: 15px 40px; font-size: 18px; background: #0ff; border: none;
+            color: #000; font-weight: bold; cursor: pointer; border-radius: 5px;
+            transition: 0.3s;
+        }
+        button:hover { background: #fff; box-shadow: 0 0 20px #fff; }
+        #nitro-bar-container { width: 200px; height: 10px; background: #333; margin-top: 5px; border-radius: 5px; overflow: hidden; }
+        #nitro-bar { width: 100%; height: 100%; background: #ff00ff; transition: width 0.1s; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div class="stat-box">
+            <span class="stat-label">Speed</span>
+            <span class="stat-value"><span id="speed-val">0</span> <small>km/h</small></span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Progress</span>
+            <span class="stat-value"><span id="dist-val">0.0</span> / 5.0 <small>km</small></span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Nitro</span>
+            <div id="nitro-bar-container"><div id="nitro-bar"></div></div>
+        </div>
+    </div>
+
+    <div id="finish-screen">
+        <h1 id="result-msg">VICTORY</h1>
+        <p id="stats-summary"></p>
+        <button onclick="location.reload()">RACE AGAIN</button>
+    </div>
+
+<script>
+/** GAME CONSTANTS **/
+const TRACK_LIMIT = 5000; // Progress set to 5km
+const LANES = [-8, -3, 3, 8];
+const ROAD_WIDTH = 25;
+
+/** SCENE SETUP **/
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020207);
+scene.fog = new THREE.FogExp2(0x020207, 0.0015);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+
+// LIGHTING
+const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0x7788ff, 1.8);
+sun.position.set(50, 100, 50);
+scene.add(sun);
+
+/** OBJECT CREATION FUNCTIONS **/
+function createCarModel(color, isPlayer = false) {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.7, 4.5),
+        new THREE.MeshStandardMaterial({ color: color, metalness: 0.8, roughness: 0.2 })
+    );
+    group.add(body);
+    const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.6, 2),
+        new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 1, roughness: 0 })
+    );
+    cabin.position.set(0, 0.6, 0.2);
+    group.add(cabin);
+    const spoilerPost = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.1), body.material);
+    spoilerPost.position.set(0, 0.4, 1.8);
+    group.add(spoilerPost);
+    const spoilerWing = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.6), body.material);
+    spoilerWing.position.set(0, 0.6, 1.8);
+    group.add(spoilerWing);
+    const headLightGeo = new THREE.PlaneGeometry(0.6, 0.3);
+    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const hl1 = new THREE.Mesh(headLightGeo, headLightMat);
+    hl1.position.set(0.7, 0, -2.26);
+    group.add(hl1);
+    const hl2 = hl1.clone();
+    hl2.position.x = -0.7;
+    group.add(hl2);
+    const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const tl1 = new THREE.Mesh(headLightGeo, tailLightMat);
+    tl1.position.set(0.7, 0, 2.26);
+    group.add(tl1);
+    const tl2 = tl1.clone();
+    tl2.position.x = -0.7;
+    group.add(tl2);
+    if(isPlayer) {
+        const pLight = new THREE.PointLight(color, 20, 15);
+        pLight.position.set(0, 1, 0);
+        group.add(pLight);
+    }
+    return group;
+}
+
+function createBuilding() {
+    const h = 40 + Math.random() * 100;
+    const w = 20 + Math.random() * 15;
+    const geo = new THREE.BoxGeometry(w, h, w);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0a0a12 });
+    const b = new THREE.Mesh(geo, mat);
+    const winGeo = new THREE.PlaneGeometry(w - 2, h - 5);
+    const winMat = new THREE.MeshBasicMaterial({ 
+        color: Math.random() > 0.5 ? 0x00f2ff : 0xff00ff, 
+        transparent: true, opacity: 0.1 
+    });
+    const win = new THREE.Mesh(winGeo, winMat);
+    win.position.z = w/2 + 0.1;
+    b.add(win);
+    return b;
+}
+
+/** GAME ENTITIES **/
+const roadSegments = [];
+const segmentCount = 12;
+const segmentLength = 200;
+
+for(let i=0; i<segmentCount; i++) {
+    const group = new THREE.Group();
+    const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(ROAD_WIDTH, segmentLength),
+        new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.9 })
+    );
+    road.rotation.x = -Math.PI/2;
+    group.add(road);
+    const lineGeo = new THREE.PlaneGeometry(0.4, 10);
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for(let j=0; j<segmentLength; j+=30) {
+        const l = new THREE.Mesh(lineGeo, lineMat);
+        l.rotation.x = -Math.PI/2;
+        l.position.set(0, 0.05, -segmentLength/2 + j);
+        group.add(l);
+    }
+    const wallGeo = new THREE.BoxGeometry(1.5, 3, segmentLength);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x440088 });
+    const w1 = new THREE.Mesh(wallGeo, wallMat);
+    w1.position.set(-ROAD_WIDTH/2 - 0.75, 1, 0);
+    const w2 = w1.clone();
+    w2.position.x = ROAD_WIDTH/2 + 0.75;
+    group.add(w1, w2);
+    group.position.z = -i * segmentLength;
+    scene.add(group);
+    roadSegments.push(group);
+}
+
+// VISIBLE FINISH LINE
+const finishLineGroup = new THREE.Group();
+const finishPlateGeo = new THREE.PlaneGeometry(ROAD_WIDTH, 10);
+const finishPlateMat = new THREE.MeshBasicMaterial({ color: 0xffff00, side: THREE.DoubleSide });
+const finishPlate = new THREE.Mesh(finishPlateGeo, finishPlateMat);
+finishPlate.rotation.x = -Math.PI/2;
+finishPlate.position.y = 0.1;
+finishLineGroup.add(finishPlate);
+
+const archGeom = new THREE.BoxGeometry(2, 20, 2);
+const archMat = new THREE.MeshStandardMaterial({ color: 0x00ff00, emissive: 0x00ff00, emissiveIntensity: 0.5 });
+const leftPost = new THREE.Mesh(archGeom, archMat);
+leftPost.position.set(-ROAD_WIDTH/2 - 1, 10, 0);
+const rightPost = leftPost.clone();
+rightPost.position.x = ROAD_WIDTH/2 + 1;
+const topBar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 4, 2, 2), archMat);
+topBar.position.set(0, 20, 0);
+finishLineGroup.add(leftPost, rightPost, topBar);
+
+finishLineGroup.position.z = -TRACK_LIMIT;
+scene.add(finishLineGroup);
+
+const player = {
+    mesh: createCarModel(0x00f2ff, true),
+    speed: 0,
+    targetSpeed: 0,
+    baseMaxSpeed: 2.8,
+    accel: 0.015,
+    decel: 0.01,
+    nitro: 100,
+    x: 0,
+    z: 0
+};
+scene.add(player.mesh);
+player.mesh.position.y = 0.5;
+
+// UPDATED AI STATE
+const aiOpponent = {
+    mesh: createCarModel(0xff0055),
+    speed: 1.5, // Start with a decent baseline
+    z: -40,
+    laneIndex: 2,
+    baseMaxSpeed: 2.7, // Slightly slower than player's base max to allow overtaking
+    minSpeed: 1.8,    // AI never becomes a turtle
+    maxCap: 3.5       // AI never becomes a teleporting god
+};
+scene.add(aiOpponent.mesh);
+aiOpponent.mesh.position.y = 0.5;
+
+const traffic = [];
+for(let i=0; i<15; i++) {
+    const t = {
+        mesh: createCarModel(0x444444),
+        speed: 0.8 + Math.random() * 0.4,
+        z: -400 - (i * 300)
+    };
+    t.mesh.position.x = LANES[Math.floor(Math.random()*4)];
+    scene.add(t.mesh);
+    traffic.push(t);
+}
+
+const buildings = [];
+for(let i=0; i<40; i++) {
+    const b = createBuilding();
+    const side = i % 2 === 0 ? 1 : -1;
+    b.position.set(side * 50, 0, -i * 150);
+    scene.add(b);
+    buildings.push(b);
+}
+
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+let isGameOver = false;
+
+function update() {
+    if(isGameOver) return;
+    
+    // PLAYER LOGIC
+    let currentMaxSpeed = player.baseMaxSpeed;
+    if(keys['Space']) {
+        if(keys['ShiftLeft'] && player.nitro > 0) {
+            currentMaxSpeed *= 1.4;
+            player.nitro -= 0.4;
+        } else if(player.nitro < 100) {
+            player.nitro += 0.05;
+        }
+        if(player.speed < currentMaxSpeed) player.speed += player.accel;
+        else player.speed -= player.decel;
+    } else {
+        player.speed = Math.max(0, player.speed - player.decel);
+        if(player.nitro < 100) player.nitro += 0.15;
+    }
+
+    if(keys['ArrowLeft']) player.x = THREE.MathUtils.lerp(player.x, player.x - 0.8, 0.2);
+    if(keys['ArrowRight']) player.x = THREE.MathUtils.lerp(player.x, player.x + 0.8, 0.2);
+    player.x = THREE.MathUtils.clamp(player.x, -ROAD_WIDTH/2 + 2.5, ROAD_WIDTH/2 - 2.5);
+    
+    player.mesh.position.x = player.x;
+    player.z -= player.speed;
+    player.mesh.position.z = player.z;
+    player.mesh.rotation.y = THREE.MathUtils.lerp(player.mesh.rotation.y, (keys['ArrowLeft'] ? 0.15 : (keys['ArrowRight'] ? -0.15 : 0)), 0.1);
+    player.mesh.rotation.z = THREE.MathUtils.lerp(player.mesh.rotation.z, (keys['ArrowLeft'] ? 0.05 : (keys['ArrowRight'] ? -0.05 : 0)), 0.1);
+
+    // ROAD/BUILDING LOOP
+    roadSegments.forEach(seg => {
+        if(seg.position.z > player.z + segmentLength) seg.position.z -= segmentCount * segmentLength;
+        if(seg.position.z < player.z - (segmentCount * segmentLength)) seg.position.z += segmentCount * segmentLength;
+    });
+    buildings.forEach(b => {
+        if(b.position.z > player.z + 300) b.position.z -= 4000;
+    });
+
+    /** IMPROVED AI LOGIC **/
+    // Calculate distance between player and AI (negative Z means further down track)
+    const distanceGap = aiOpponent.z - player.z; // negative if AI is ahead
+    
+    // Dynamic Speed Calculation
+    // Base speed is a mix of player speed and AI's personal capability
+    let targetAISpeed = aiOpponent.baseMaxSpeed;
+
+    // Catch-up / Rubber-banding logic
+    if (distanceGap > 30) { 
+        // Player is far ahead: AI gets a "competitive boost"
+        targetAISpeed = player.speed + 0.15; 
+    } else if (distanceGap < -50) { 
+        // AI is far ahead: AI reduces speed slightly to keep race tight
+        targetAISpeed = player.speed * 0.92;
+    } else {
+        // Close race: AI fights at its native max capability or slightly mirrors player
+        targetAISpeed = Math.max(aiOpponent.baseMaxSpeed, player.speed * 0.98);
+    }
+
+    // Apply Min/Max Caps
+    targetAISpeed = THREE.MathUtils.clamp(targetAISpeed, aiOpponent.minSpeed, aiOpponent.maxCap);
+
+    // Smooth Acceleration (no instant jumps)
+    aiOpponent.speed = THREE.MathUtils.lerp(aiOpponent.speed, targetAISpeed, 0.015);
+    
+    aiOpponent.z -= aiOpponent.speed;
+    aiOpponent.mesh.position.z = aiOpponent.z;
+    
+    // Smooth lane centering
+    aiOpponent.mesh.position.x = THREE.MathUtils.lerp(aiOpponent.mesh.position.x, LANES[aiOpponent.laneIndex], 0.05);
+
+    // TRAFFIC & COLLISION
+    traffic.forEach(t => {
+        t.z -= t.speed;
+        if(t.z > player.z + 100) t.z -= 3000;
+        t.mesh.position.z = t.z;
+        let dx = player.mesh.position.x - t.mesh.position.x;
+        let dz = player.mesh.position.z - t.mesh.position.z;
+        let dist = Math.sqrt(dx*dx + dz*dz);
+        if(dist < 3.8) {
+            player.speed *= 0.6;
+            player.nitro = Math.max(0, player.nitro - 10);
+            t.z -= 20; 
+        }
+    });
+
+    // CAMERA
+    let dynamicCameraPos = new THREE.Vector3(player.x * 0.4, 5 + (player.speed * 0.5), player.z + 15 + (player.speed * 2));
+    camera.position.lerp(dynamicCameraPos, 0.08);
+    camera.lookAt(new THREE.Vector3(player.x, 2, player.z - 20));
+
+    // UI
+    document.getElementById('speed-val').innerText = Math.floor(player.speed * 110);
+    document.getElementById('dist-val').innerText = (Math.abs(player.z) / 1000).toFixed(1);
+    document.getElementById('nitro-bar').style.width = player.nitro + "%";
+
+    // FINISH CHECK
+    if(Math.abs(player.z) >= TRACK_LIMIT || Math.abs(aiOpponent.z) >= TRACK_LIMIT) {
+        if(player.z < aiOpponent.z) endGame(true); // Player further down track (more negative)
+        else endGame(false);
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(update);
+}
+
+function endGame(playerWon) {
+    if (isGameOver) return;
+    isGameOver = true;
+    const screen = document.getElementById('finish-screen');
+    const msg = document.getElementById('result-msg');
+    const stats = document.getElementById('stats-summary');
+    screen.style.display = 'block';
+    
+    if(playerWon) {
+        msg.innerText = "HUMAN WINS";
+        msg.style.color = "#0ff";
+        stats.innerText = "You dominated the 5km competitive grid.";
+    } else {
+        msg.innerText = "AI WINS";
+        msg.style.color = "#ff0055";
+        stats.innerText = "The machine evolved. Try using more nitro next time.";
+    }
+}
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex RPS: Human vs AI</title>
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #ff00ff;
+            --bg: #010105;
+            --card: #0a0a12;
+            --text: #ffffff;
+            --win: #00ff88;
+            --lose: #ff0055;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .game-container {
+            width: 90%;
+            max-width: 600px;
+            background: var(--card);
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid #1a1a2e;
+            box-shadow: 0 0 50px rgba(0, 242, 255, 0.1);
+            text-align: center;
+            position: relative;
+        }
+
+        h1 {
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 2rem;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            font-weight: bold;
+        }
+
+        .score-box {
+            padding: 10px 20px;
+            border: 1px solid #1e1e3f;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .score-box span {
+            display: block;
+            font-size: 2.5rem;
+            color: var(--primary);
+        }
+
+        .battleground {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 40px 0;
+            min-height: 150px;
+        }
+
+        .choice-display {
+            flex: 1;
+            font-size: 5rem;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));
+        }
+
+        .vs {
+            font-style: italic;
+            color: #444;
+            font-weight: 900;
+            font-size: 1.5rem;
+        }
+
+        .status-msg {
+            height: 30px;
+            font-size: 1.2rem;
+            font-weight: 500;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .btn {
+            background: #161625;
+            border: 2px solid #1e1e3f;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            font-size: 2.2rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-5px);
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.3);
+            background: #1c1c30;
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Animations */
+        @keyframes shake {
+            0% { transform: translateY(0); }
+            25% { transform: translateY(-20px); }
+            50% { transform: translateY(0); }
+            75% { transform: translateY(-20px); }
+            100% { transform: translateY(0); }
+        }
+
+        .shaking {
+            animation: shake 0.5s ease infinite;
+        }
+
+        .winner-highlight {
+            transform: scale(1.3);
+            filter: drop-shadow(0 0 20px var(--win)) !important;
+        }
+
+        /* Modal Overlay */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: var(--card);
+            padding: 50px;
+            border-radius: 20px;
+            border: 2px solid var(--primary);
+            text-align: center;
+            box-shadow: 0 0 50px var(--primary);
+        }
+
+        .modal-content h2 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            letter-spacing: 5px;
+        }
+
+        .play-again-btn {
+            background: var(--primary);
+            color: var(--bg);
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: 0.3s;
+        }
+
+        .play-again-btn:hover {
+            background: white;
+            box-shadow: 0 0 20px white;
+        }
+
+        .label {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 10px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>Apex RPS</h1>
+
+        <div class="scoreboard">
+            <div class="score-box">
+                PLAYER
+                <span id="player-score">0</span>
+            </div>
+            <div class="score-box">
+                AI
+                <span id="ai-score">0</span>
+            </div>
+        </div>
+
+        <div class="status-msg" id="status">FIRST TO 5 WINS</div>
+
+        <div class="battleground">
+            <div>
+                <div class="choice-display" id="player-choice">🤜</div>
+                <div class="label">HUMAN</div>
+            </div>
+            <div class="vs">VS</div>
+            <div>
+                <div class="choice-display" id="ai-choice">🤛</div>
+                <div class="label">AI</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="playRound('rock')" title="Rock">🪨</button>
+            <button class="btn" onclick="playRound('paper')" title="Paper">📄</button>
+            <button class="btn" onclick="playRound('scissors')" title="Scissors">✂️</button>
+        </div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2 id="final-result-msg">HUMAN WINS</h2>
+            <button class="play-again-btn" onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        let playerScore = 0;
+        let aiScore = 0;
+        const targetScore = 5;
+        const choices = ['rock', 'paper', 'scissors'];
+        const emojis = {
+            rock: '🪨',
+            paper: '📄',
+            scissors: '✂️',
+            defaultPlayer: '🤜',
+            defaultAI: '🤛'
+        };
+
+        const playerDisplay = document.getElementById('player-choice');
+        const aiDisplay = document.getElementById('ai-choice');
+        const statusMsg = document.getElementById('status');
+        const playerBtn = document.querySelectorAll('.btn');
+
+        function playRound(playerSelection) {
+            if (playerScore >= targetScore || aiScore >= targetScore) return;
+
+            // Lock buttons
+            toggleButtons(true);
+
+            // AI Selection
+            const aiSelection = choices[Math.floor(Math.random() * choices.length)];
+
+            // Animations
+            playerDisplay.classList.remove('winner-highlight');
+            aiDisplay.classList.remove('winner-highlight');
+            playerDisplay.innerHTML = emojis.defaultPlayer;
+            aiDisplay.innerHTML = emojis.defaultAI;
+            playerDisplay.classList.add('shaking');
+            aiDisplay.classList.add('shaking');
+            statusMsg.innerText = "...";
+
+            setTimeout(() => {
+                playerDisplay.classList.remove('shaking');
+                aiDisplay.classList.remove('shaking');
+                
+                playerDisplay.innerHTML = emojis[playerSelection];
+                aiDisplay.innerHTML = emojis[aiSelection];
+
+                const result = determineWinner(playerSelection, aiSelection);
+                updateGame(result);
+                toggleButtons(false);
+            }, 600);
+        }
+
+        function determineWinner(p, a) {
+            if (p === a) return 'draw';
+            if (
+                (p === 'rock' && a === 'scissors') ||
+                (p === 'paper' && a === 'rock') ||
+                (p === 'scissors' && a === 'paper')
+            ) {
+                return 'player';
+            }
+            return 'ai';
+        }
+
+        function updateGame(result) {
+            if (result === 'player') {
+                playerScore++;
+                document.getElementById('player-score').innerText = playerScore;
+                statusMsg.innerText = "You Win Round!";
+                statusMsg.style.color = "var(--win)";
+                playerDisplay.classList.add('winner-highlight');
+            } else if (result === 'ai') {
+                aiScore++;
+                document.getElementById('ai-score').innerText = aiScore;
+                statusMsg.innerText = "AI Wins Round!";
+                statusMsg.style.color = "var(--lose)";
+                aiDisplay.classList.add('winner-highlight');
+            } else {
+                statusMsg.innerText = "It's a Draw!";
+                statusMsg.style.color = "var(--text)";
+            }
+
+            if (playerScore === targetScore || aiScore === targetScore) {
+                showFinalResult();
+            }
+        }
+
+        function toggleButtons(disabled) {
+            playerBtn.forEach(btn => btn.disabled = disabled);
+        }
+
+        function showFinalResult() {
+            const modal = document.getElementById('modal');
+            const msg = document.getElementById('final-result-msg');
+            
+            if (playerScore === targetScore) {
+                msg.innerText = "HUMAN WINS";
+                msg.style.color = "var(--win)";
+            } else {
+                msg.innerText = "AI WINS";
+                msg.style.color = "var(--lose)";
+            }
+            
+            setTimeout(() => {
+                modal.style.display = 'flex';
+            }, 500);
+        }
+
+        function resetGame() {
+            playerScore = 0;
+            aiScore = 0;
+            document.getElementById('player-score').innerText = '0';
+            document.getElementById('ai-score').innerText = '0';
+            playerDisplay.innerHTML = emojis.defaultPlayer;
+            aiDisplay.innerHTML = emojis.defaultAI;
+            playerDisplay.classList.remove('winner-highlight');
+            aiDisplay.classList.remove('winner-highlight');
+            statusMsg.innerText = "FIRST TO 5 WINS";
+            statusMsg.style.color = "var(--text)";
+            document.getElementById('modal').style.display = 'none';
+            toggleButtons(false);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Decrypt Game</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #020617, #0f172a);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .app {
+      width: 350px;
+      background: #0f172a;
+      border-radius: 25px;
+      padding: 20px;
+      box-shadow: 0 0 25px rgba(56,189,248,0.3);
+      text-align: center;
+    }
+
+    h1 { font-size: 20px; }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 8px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: white;
+      cursor: pointer;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 45px);
+      justify-content: center;
+      gap: 10px;
+      margin: 15px 0;
+    }
+
+    input {
+      height: 45px;
+      width: 45px;
+      text-align: center;
+      font-size: 18px;
+      border-radius: 10px;
+      border: none;
+      background: #1e293b;
+      color: white;
+    }
+
+    .row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin: 5px 0;
+    }
+
+    .box {
+      width: 40px;
+      height: 40px;
+      line-height: 40px;
+      border-radius: 8px;
+      background: #020617;
+    }
+
+    .legend {
+      font-size: 12px;
+      text-align: left;
+      color: #94a3b8;
+    }
+
+    .green { color: #22c55e; }
+    .yellow { color: #eab308; }
+    .red { color: #ef4444; }
+
+    #home, #game, #result { display: none; }
+
+    .shake { animation: shake 0.4s; }
+
+    @keyframes shake {
+      25% { transform: translateX(-5px); }
+      50% { transform: translateX(5px); }
+      75% { transform: translateX(-5px); }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="app" id="app">
+
+  <!-- HOME -->
+  <div id="home">
+    <h1>🔢 Decrypt Game</h1>
+
+    <button onclick="startLevel('easy')">Easy</button>
+    <button onclick="startLevel('medium')">Medium</button>
+    <button onclick="startLevel('hard')">Hard</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="game">
+
+    <h1>Decrypt Game</h1>
+
+    <div class="legend">
+      <div><span class="green">✔</span> Correct</div>
+      <div><span class="yellow">○</span> Wrong place</div>
+      <div><span class="red">✖</span> Not present</div>
+    </div>
+
+    <p>Set Your Secret</p>
+    <div class="grid">
+      <input class="s" maxlength="1">
+      <input class="s" maxlength="1">
+      <input class="s" maxlength="1">
+      <input class="s" maxlength="1">
+    </div>
+
+    <button onclick="startGame()">Start</button>
+
+    <p>Attempts: <span id="attempts">0</span>/10</p>
+
+    <div class="grid">
+      <input class="cell" maxlength="1">
+      <input class="cell" maxlength="1">
+      <input class="cell" maxlength="1">
+      <input class="cell" maxlength="1">
+    </div>
+
+    <button onclick="playerTurn()">Submit</button>
+
+    <h4>Your Guesses</h4>
+    <div id="history"></div>
+
+    <h4>AI Guesses</h4>
+    <div id="aiHistory"></div>
+
+  </div>
+
+  <!-- RESULT -->
+  <div id="result">
+    <h2 id="winnerText"></h2>
+    <button onclick="location.reload()">Play Again</button>
+  </div>
+
+</div>
+
+<script>
+
+let level="";
+let playerSecret="";
+let aiSecret=generateNumber();
+let attempts=0;
+
+let aiMemory=["","","",""];
+let presentDigits=[];
+let wrongDigits=[];
+
+// start app
+document.getElementById("home").style.display="block";
+
+// select level
+function startLevel(l){
+  level=l;
+  document.getElementById("home").style.display="none";
+  document.getElementById("game").style.display="block";
+}
+
+// generate number
+function generateNumber(){
+  let d=[];
+  while(d.length<4){
+    let n=Math.floor(Math.random()*10);
+    if(!d.includes(n)) d.push(n);
+  }
+  return d.join('');
+}
+
+// start game
+function startGame(){
+  let s=document.querySelectorAll(".s");
+  playerSecret="";
+
+  for(let i of s){
+    if(i.value===""){ shake(); return; }
+    playerSecret+=i.value;
+  }
+}
+
+// input UX
+let cells=document.querySelectorAll(".cell");
+cells.forEach((c,i)=>{
+  c.addEventListener("input",()=>{
+    c.value=c.value.replace(/[^0-9]/g,"");
+    if(c.value && i<3) cells[i+1].focus();
+  });
+});
+
+// player turn
+function playerTurn(){
+  if(playerSecret===""){
+    shake(); return;
+  }
+
+  let guess="";
+  for(let c of cells){
+    if(c.value===""){ shake(); return; }
+    guess+=c.value;
+  }
+
+  attempts++;
+  document.getElementById("attempts").innerText=attempts;
+
+  createRow(guess, aiSecret, "history");
+
+  if(guess===aiSecret){
+    showWinner("🎉 YOU WIN!");
+    return;
+  }
+
+  aiTurn();
+
+  if(attempts>=10){
+    showWinner("🤖 AI WINS! Secret: "+aiSecret);
+  }
+
+  cells.forEach(c=>c.value="");
+}
+
+// AI turn
+function aiTurn(){
+
+  let guess="";
+
+  if(level==="easy"){
+    guess=generateNumber();
+  }
+
+  else if(level==="medium"){
+    let arr=["","","",""];
+    for(let i=0;i<4;i++){
+      if(aiMemory[i]!=="") arr[i]=aiMemory[i];
+    }
+    for(let i=0;i<4;i++){
+      if(arr[i]===""){
+        let n;
+        do{
+          n=Math.floor(Math.random()*10).toString();
+        }while(arr.includes(n)||wrongDigits.includes(n));
+        arr[i]=n;
+      }
+    }
+    guess=arr.join('');
+  }
+
+  else if(level==="hard"){
+    let arr=["","","",""];
+
+    for(let i=0;i<4;i++){
+      if(aiMemory[i]!=="") arr[i]=aiMemory[i];
+    }
+
+    for(let d of presentDigits){
+      for(let i=0;i<4;i++){
+        if(arr[i]==="" && aiMemory[i]!==d){
+          arr[i]=d; break;
+        }
+      }
+    }
+
+    for(let i=0;i<4;i++){
+      if(arr[i]===""){
+        let n;
+        do{
+          n=Math.floor(Math.random()*10).toString();
+        }while(arr.includes(n)||wrongDigits.includes(n));
+        arr[i]=n;
+      }
+    }
+
+    guess=arr.join('');
+  }
+
+  createRow(guess, playerSecret, "aiHistory");
+
+  for(let i=0;i<4;i++){
+    if(guess[i]===playerSecret[i]){
+      aiMemory[i]=guess[i];
+    }
+    else if(playerSecret.includes(guess[i])){
+      if(!presentDigits.includes(guess[i])) presentDigits.push(guess[i]);
+    }
+    else{
+      if(!wrongDigits.includes(guess[i])) wrongDigits.push(guess[i]);
+    }
+  }
+
+  if(guess===playerSecret){
+    showWinner("🤖 AI WINS!");
+  }
+}
+
+// create row
+function createRow(guess, secret, id){
+  let row=document.createElement("div");
+  row.className="row";
+
+  document.getElementById(id).appendChild(row);
+
+  for(let i=0;i<4;i++){
+    let box=document.createElement("div");
+    box.className="box";
+    box.innerText=guess[i];
+    row.appendChild(box);
+
+    setTimeout(()=>{
+      if(guess[i]===secret[i]){
+        box.style.background="#22c55e";
+      }
+      else if(secret.includes(guess[i])){
+        box.style.background="#eab308";
+      }
+      else{
+        box.style.background="#ef4444";
+      }
+    },i*200);
+  }
+}
+
+// shake
+function shake(){
+  let app=document.getElementById("app");
+  app.classList.add("shake");
+  setTimeout(()=>app.classList.remove("shake"),400);
+}
+
+// winner
+function showWinner(text){
+  document.getElementById("game").style.display="none";
+  document.getElementById("result").style.display="block";
+  document.getElementById("winnerText").innerText=text;
+}
+
+</script>
+
+</body>
+</html>

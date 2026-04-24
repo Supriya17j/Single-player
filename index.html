@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Game Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial;
+      background: #0f172a;
+      color: white;
+    }
+
+    h1 {
+      text-align: center;
+      padding: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 250px);
+      gap: 30px;
+      justify-content: center;
+    }
+
+    .card {
+      background: #1e293b;
+      border-radius: 15px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .card:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 15px #38bdf8;
+    }
+
+    .card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+    }
+
+    .card h3 {
+      padding: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  
+  
+
+<h1>🎮 AI vs Human </h1>
+
+
+<div class="grid">
+  <div class="card" onclick="openGame('race')">
+    <img src="race.png">
+    <h3>Car Race</h3>
+  </div>
+
+  <div class="card" onclick="openGame('rps')">
+    <img src="rps.png">
+    <h3>Rock Paper Scissors</h3>
+  </div>
+
+  <div class="card" onclick="openGame('tug')">
+    <img src="tug.png">
+    <h3>Tug of War</h3>
+  </div>
+
+  <div class="card" onclick="openGame('slap')">
+    <img src="slap.png">
+    <h3>Hand Slap</h3>
+  </div>
+
+  <div class="card" onclick="openGame('decrypt')">
+    <img src="decrypt.png">
+    <h3>Decrypt Number</h3>
+  </div>
+</div>
+
+<script>
+function openGame(game) {
+  localStorage.setItem("selectedGame", game);
+  window.location.href = "details.html";
+}
+</script>
+
+</body>
+</html>

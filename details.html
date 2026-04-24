@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Details | Pro Gamer Hub</title>
+  <style>
+    :root {
+      --bg-dark: #0a0a0c;
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --accent-primary: #00f2fe;
+      --accent-secondary: #4facfe;
+      --text-main: #ffffff;
+      --text-dim: #b0b0b0;
+      --glow: 0 0 20px rgba(0, 242, 254, 0.4);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #1a1a2e 0%, var(--bg-dark) 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+      padding: 20px;
+    }
+
+    /* Main Game Card */
+    .game-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      width: 100%;
+      max-width: 600px;
+      padding: 40px;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+      transition: transform 0.3s ease, border-color 0.3s ease;
+    }
+
+    .game-card:hover {
+      border-color: rgba(0, 242, 254, 0.3);
+      transform: translateY(-5px);
+    }
+
+    /* Game Image Styling */
+    .img-container {
+      width: 140px;
+      height: 140px;
+      margin: 0 auto 20px;
+    }
+
+    #image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 20px;
+      border: 2px solid var(--accent-primary);
+      box-shadow: var(--glow);
+    }
+
+    /* Glowing Title */
+    #title {
+      font-size: 2.5rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      background: linear-gradient(to right, var(--accent-primary), #fff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Stats Row */
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 25px;
+      font-size: 0.85rem;
+      color: var(--accent-primary);
+      text-transform: uppercase;
+      font-weight: bold;
+    }
+
+    .stat-item {
+      background: rgba(0, 242, 254, 0.1);
+      padding: 5px 15px;
+      border-radius: 20px;
+      border: 1px solid rgba(0, 242, 254, 0.2);
+    }
+
+    /* Description Styling */
+    .desc-container {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 25px;
+      border-radius: 16px;
+      border-left: 4px solid var(--accent-secondary);
+      margin-bottom: 30px;
+      max-height: 350px;
+      overflow-y: auto;
+      text-align: left;
+    }
+
+    /* Custom Scrollbar */
+    .desc-container::-webkit-scrollbar {
+      width: 6px;
+    }
+    .desc-container::-webkit-scrollbar-thumb {
+      background: var(--accent-secondary);
+      border-radius: 10px;
+    }
+
+    #desc {
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--text-dim);
+      white-space: pre-line;
+    }
+
+    /* Premium Play Button */
+    .btn-play {
+      display: inline-block;
+      width: 100%;
+      max-width: 300px;
+      padding: 20px 0;
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      background: linear-gradient(45deg, var(--accent-secondary), var(--accent-primary));
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: 0.3s;
+      box-shadow: 0 10px 20px rgba(0, 242, 254, 0.2);
+    }
+
+    .btn-play:hover {
+      transform: scale(1.05);
+      box-shadow: 0 15px 30px rgba(0, 242, 254, 0.4);
+      filter: brightness(1.1);
+    }
+
+    .btn-play:active {
+      transform: scale(0.98);
+    }
+
+    @media (max-width: 480px) {
+      .game-card { padding: 30px 15px; }
+      #title { font-size: 1.8rem; }
+      .stats-row { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-card">
+  <div class="img-container">
+    <img id="image" src="" alt="Game Icon">
+  </div>
+  
+  <h2 id="title"></h2>
+
+  <div class="stats-row">
+    <div class="stat-item">Single Player</div>
+    <div class="stat-item">Action</div>
+    <div class="stat-item">v1.2.0</div>
+  </div>
+  
+  <div class="desc-container">
+    <p id="desc"></p>
+  </div>
+
+  <button class="btn-play" onclick="play()">▶ Play Now</button>
+</div>
+
+<script>
+  let game = localStorage.getItem("selectedGame");
+
+  let data = {
+    race: {
+      title: "Turbo Drift: Nitro",
+      img: "race.png",
+      desc: "Fasten your seatbelt and ignite the engines in the ultimate high-speed asphalt challenge. \n\nFeatures:\n• Advanced AI: Compete against adaptive drivers that learn your patterns.\n• Dynamic Weather: Race through sun, rain, and neon nights.\n• Nitro Management: Strategically time your boosts to blast past opponents.\n\nYour objective is simple: Cross the finish line first or be left in the dust."
+    },
+    rps: {
+      title: "Zenith Roshambo",
+      img: "rps.png",
+      desc: "The ancient battle of symbols reaches a new digital frontier. This isn't just luck—it's psychological warfare.\n\nGameplay:\n• Mind Games: Predict the AI's algorithm as it attempts to counter your play style.\n• Best-of-Five: Test your consistency in high-stakes tournament rules.\n\nWill you throw the Rock of strength, the Paper of wisdom, or the Scissors of precision?"
+    },
+    tug: {
+      title: "Power Pull: Elite",
+      img: "tug.png",
+      desc: "A raw test of mechanical skill and physical endurance. Power Pull pits your finger-speed against a relentless machine.\n\nHow to Play:\n• Rapid Input: Tap or click with maximum frequency to build pulling momentum.\n• Energy Bar: Keep your stamina high to prevent the opponent from gaining ground.\n\nOne inch is the difference between victory and being dragged into the mud."
+    },
+    slap: {
+      title: "Reflex: Hand Slap",
+      img: "slap.png",
+      desc: "In this arena, speed is the only currency that matters. Test your nerves and reaction time in this digital remake of the classic playground game.\n\nStrategy:\n• The Flinch: Use your reflexes to dodge the AI's strike at the last millisecond.\n• Counter-Strike: Wait for your opening and hit with precision.\n\nDo you have the iron nerves to stay calm under pressure?"
+    },
+    decrypt: {
+      title: "Cipher-X: Decrypt",
+      img: "decrypt.png",
+      desc: `The mainframe is locked. You are the last elite hacker capable of cracking the 4-digit master code before the AI security system completes its sweep.
+
+Rules of Engagement:
+• The Sequence: Crack a unique 4-digit code where no digits repeat.
+• The Feedback Loop: 
+  ✔ = Correct digit in the perfect position.
+  ○ = Correct digit, but misplaced in the sequence.
+  ✖ = Digit does not exist in the code.
+• Tactical Limits: You have exactly 10 attempts before lockout.
+
+AI Intelligence Tiers:
+• Easy Mode: Basic randomized security protocols.
+• Medium Mode: Adaptive logic that tracks your successful guesses.
+• Hard Mode: Predictive algorithms that actively try to out-guess you using probability.`
+    }
+  };
+
+  // Error handling if game key is missing
+  if (data[game]) {
+    document.getElementById("title").innerText = data[game].title;
+    document.getElementById("image").src = data[game].img;
+    document.getElementById("desc").innerText = data[game].desc;
+  } else {
+    document.getElementById("title").innerText = "Selection Error";
+    document.getElementById("desc").innerText = "No game selected. Please return to the main menu.";
+  }
+
+  function play() {
+    window.location.href = game + ".html";
+  }
+</script>
+
+</body>
+</html>

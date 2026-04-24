@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex Tug of War: Neon Standoff</title>
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #ff00ff;
+            --rope: #d2b48c;
+            --bg: #05050a;
+            --human-side: rgba(0, 242, 255, 0.1);
+            --ai-side: rgba(255, 0, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 600px;
+            background: linear-gradient(to right, var(--human-side), transparent 50%, var(--ai-side));
+            border: 2px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* UI Elements */
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            padding: 20px 0;
+            z-index: 10;
+        }
+
+        .score-card {
+            background: rgba(0,0,0,0.6);
+            padding: 10px 30px;
+            border-radius: 15px;
+            border: 1px solid var(--primary);
+            text-align: center;
+            min-width: 120px;
+        }
+
+        .score-val {
+            font-size: 2.5rem;
+            font-weight: 900;
+            display: block;
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        #status-bar {
+            position: absolute;
+            top: 100px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--primary);
+        }
+
+        /* The Tug Arena */
+        #arena {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            margin-top: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* The Rope */
+        #rope {
+            position: absolute;
+            width: 200%; /* Longer than container for pulling effect */
+            height: 12px;
+            background: repeating-linear-gradient(
+                45deg,
+                #8b4513,
+                #8b4513 10px,
+                #d2b48c 10px,
+                #d2b48c 20px
+            );
+            border-radius: 6px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            z-index: 5;
+            transition: transform 0.1s cubic-bezier(0.17, 0.67, 0.83, 0.67);
+        }
+
+        #marker {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            width: 4px;
+            height: 50px;
+            background: #ff0000;
+            box-shadow: 0 0 15px #ff0000;
+            z-index: 6;
+            transform: translateX(-50%);
+        }
+
+        .flag {
+            position: absolute;
+            top: -15px;
+            left: -18px;
+            font-size: 2rem;
+        }
+
+        /* Characters */
+        .character {
+            position: absolute;
+            font-size: 5rem;
+            bottom: 40px;
+            z-index: 7;
+            transition: transform 0.05s;
+        }
+
+        #human-char { left: 15%; }
+        #ai-char { right: 15%; transform: scaleX(-1); }
+
+        .pull-anim { animation: pullAction 0.15s infinite alternate; }
+        @keyframes pullAction {
+            from { transform: translateX(0) rotate(0deg); }
+            to { transform: translateX(-10px) rotate(-5deg); }
+        }
+
+        .pull-anim-ai { animation: pullActionAI 0.15s infinite alternate; }
+        @keyframes pullActionAI {
+            from { transform: scaleX(-1) translateX(0) rotate(0deg); }
+            to { transform: scaleX(-1) translateX(-10px) rotate(-5deg); }
+        }
+
+        /* Tension effect */
+        .vibrate { animation: vibrateRope 0.1s infinite; }
+        @keyframes vibrateRope {
+            0% { top: 49%; }
+            100% { top: 51%; }
+        }
+
+        /* Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .btn {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 15px 40px;
+            margin: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.3s;
+            min-width: 250px;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: black;
+            box-shadow: 0 0 30px var(--primary);
+        }
+
+        #progress-container {
+            width: 80%;
+            height: 10px;
+            background: #111;
+            border-radius: 5px;
+            margin-top: 50px;
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        #progress-fill {
+            position: absolute;
+            height: 100%;
+            width: 2px;
+            background: var(--primary);
+            left: 50%;
+            box-shadow: 0 0 10px var(--primary);
+            transition: left 0.1s linear;
+        }
+
+        .tap-prompt {
+            position: absolute;
+            bottom: 40px;
+            color: var(--primary);
+            font-weight: bold;
+            opacity: 0.6;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink { 50% { opacity: 0.1; } }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="header">
+            <div class="score-card" style="border-color: var(--primary);">
+                HUMAN
+                <span id="player-score" class="score-val">0</span>
+            </div>
+            <div class="score-card" style="border-color: var(--secondary);">
+                AI
+                <span id="ai-score" class="score-val">0</span>
+            </div>
+        </div>
+
+        <div id="status-bar">PRESS SPACE REPEATEDLY</div>
+
+        <div id="arena">
+            <div id="human-char" class="character">👨‍🚀</div>
+            <div id="rope">
+                <div id="marker">
+                    <span class="flag">🚩</span>
+                </div>
+            </div>
+            <div id="ai-char" class="character">🤖</div>
+        </div>
+
+        <div id="progress-container">
+            <div id="progress-fill"></div>
+        </div>
+
+        <div class="tap-prompt">RAPIDLY TAP [SPACE] OR CLICK LEFT SIDE</div>
+
+        <div id="menu-overlay" class="overlay">
+            <h1 style="font-size: 3.5rem; color: var(--primary); letter-spacing: 8px;">APEX TUG</h1>
+            <p>Select Difficulty</p>
+            <button class="btn" onclick="startGame(0.15)">Recruit (Easy)</button>
+            <button class="btn" onclick="startGame(0.30)">Veteran (Normal)</button>
+            <button class="btn" onclick="startGame(0.48)">Elite (Hard)</button>
+        </div>
+
+        <div id="result-overlay" class="overlay" style="display: none;">
+            <h2 id="winner-text" style="font-size: 4rem;">HUMAN WINS</h2>
+            <button class="btn" onclick="resetMatch()">Next Round</button>
+        </div>
+    </div>
+<script>
+const rope = document.getElementById('rope');
+const progressFill = document.getElementById('progress-fill');
+const humanChar = document.getElementById('human-char');
+const aiChar = document.getElementById('ai-char');
+
+let gameState = 'menu';
+let ropePos = 0;
+let humanPower = 0;
+let aiPower = 0;
+let aiDifficulty = 0.3;
+let scores = { human: 0, ai: 0 };
+
+const friction = 0.92;
+const humanClickStrength = 4.5;
+
+let animationId;
+
+// Sound
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(freq, type, duration, vol) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+function startGame(diff) {
+    aiDifficulty = diff;
+    document.getElementById('menu-overlay').style.display = 'none';
+    resetMatch();
+}
+
+function resetMatch() {
+    ropePos = 0;
+    humanPower = 0;
+    aiPower = 0;
+
+    document.getElementById('result-overlay').style.display = 'none';
+
+    humanChar.classList.remove('pull-anim');
+    aiChar.classList.remove('pull-anim-ai');
+    rope.classList.remove('vibrate');
+
+    rope.style.transform = "translateX(0)";
+    progressFill.style.left = "50%";
+
+    updateUI();
+
+    gameState = 'playing';
+
+    cancelAnimationFrame(animationId); // prevent multiple loops
+    gameLoop();
+}
+
+function pullHuman() {
+    if (gameState !== 'playing') return;
+
+    humanPower += humanClickStrength;
+    humanChar.classList.add('pull-anim');
+
+    setTimeout(() => {
+        humanChar.classList.remove('pull-anim');
+    }, 100);
+
+    playSound(150, 'sine', 0.1, 0.1);
+}
+
+function updateAI() {
+    const time = Date.now() / 1000;
+    const variance = Math.sin(time * 2) * 2;
+
+    aiPower += aiDifficulty + variance + (Math.abs(ropePos) * 0.01);
+
+    if (aiPower > 1) {
+        aiChar.classList.add('pull-anim-ai');
+        setTimeout(() => {
+            aiChar.classList.remove('pull-anim-ai');
+        }, 100);
+    }
+}
+
+function gameLoop() {
+    if (gameState !== 'playing') return;
+
+    updateAI();
+
+    const netForce = aiPower - humanPower;
+    ropePos += netForce * 0.5;
+
+    humanPower *= friction;
+    aiPower *= friction;
+
+    if (Math.abs(humanPower + aiPower) > 5) {
+        rope.classList.add('vibrate');
+    } else {
+        rope.classList.remove('vibrate');
+    }
+
+    updateUI();
+    checkWin();
+
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+function updateUI() {
+    rope.style.transform = `translateX(${-ropePos * 5}px)`;
+
+    const tension = Math.min(1.2, 1 + (Math.abs(humanPower + aiPower) * 0.01));
+    rope.style.transform += ` scaleX(${tension})`;
+
+    progressFill.style.left = `${50 + (ropePos / 2)}%`;
+}
+
+function checkWin() {
+    if (ropePos <= -100) {
+        endMatch('human');
+    } else if (ropePos >= 100) {
+        endMatch('ai');
+    }
+}
+
+function endMatch(winner) {
+    gameState = 'ended';
+
+    cancelAnimationFrame(animationId);
+
+    const overlay = document.getElementById('result-overlay');
+    const winText = document.getElementById('winner-text');
+
+    if (winner === 'human') {
+        scores.human++;
+        winText.innerText = "HUMAN WINS";
+        winText.style.color = "var(--primary)";
+        playSound(600, 'triangle', 0.5, 0.2);
+    } else {
+        scores.ai++;
+        winText.innerText = "AI WINS";
+        winText.style.color = "var(--secondary)";
+        playSound(200, 'sawtooth', 0.5, 0.2);
+    }
+
+    document.getElementById('player-score').innerText = scores.human;
+    document.getElementById('ai-score').innerText = scores.ai;
+
+    overlay.style.display = 'flex';
+
+    if scores.human==5:
+      break;
+}
+
+// Controls
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        e.preventDefault();
+        pullHuman();
+    }
+});
+
+window.addEventListener('mousedown', (e) => {
+    if (e.clientX < window.innerWidth / 2) {
+        pullHuman();
+    }
+});
+</script>
+</body>
+</html>
