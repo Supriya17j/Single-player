@@ -281,34 +281,44 @@ let humanPower = 0;
 let aiPower = 0;
 let aiDifficulty = 0.3;
 let scores = { human: 0, ai: 0 };
-
-const friction = 0.92;
-const humanClickStrength = 4.5;
-
 let animationId;
+
+const friction = 0.90;
+const humanClickStrength = 5;
+const winningScore = 5;
 
 // Sound
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
 function playSound(freq, type, duration, vol) {
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
+
     osc.type = type;
     osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
     g.gain.setValueAtTime(vol, audioCtx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
     osc.connect(g);
     g.connect(audioCtx.destination);
+
     osc.start();
     osc.stop(audioCtx.currentTime + duration);
 }
 
 function startGame(diff) {
     aiDifficulty = diff;
+    scores.human = 0;
+    scores.ai = 0;
+
+    document.getElementById('player-score').innerText = scores.human;
+    document.getElementById('ai-score').innerText = scores.ai;
     document.getElementById('menu-overlay').style.display = 'none';
-    resetMatch();
+
+    resetRound();
 }
 
-function resetMatch() {
+function resetRound() {
     ropePos = 0;
     humanPower = 0;
     aiPower = 0;
@@ -322,11 +332,9 @@ function resetMatch() {
     rope.style.transform = "translateX(0)";
     progressFill.style.left = "50%";
 
-    updateUI();
-
     gameState = 'playing';
 
-    cancelAnimationFrame(animationId); // prevent multiple loops
+    cancelAnimationFrame(animationId);
     gameLoop();
 }
 
@@ -334,6 +342,7 @@ function pullHuman() {
     if (gameState !== 'playing') return;
 
     humanPower += humanClickStrength;
+
     humanChar.classList.add('pull-anim');
 
     setTimeout(() => {
@@ -344,17 +353,16 @@ function pullHuman() {
 }
 
 function updateAI() {
-    const time = Date.now() / 1000;
-    const variance = Math.sin(time * 2) * 2;
+    if (gameState !== 'playing') return;
 
-    aiPower += aiDifficulty + variance + (Math.abs(ropePos) * 0.01);
+    let randomBoost = Math.random() * aiDifficulty * 4;
+    aiPower += aiDifficulty + randomBoost;
 
-    if (aiPower > 1) {
-        aiChar.classList.add('pull-anim-ai');
-        setTimeout(() => {
-            aiChar.classList.remove('pull-anim-ai');
-        }, 100);
-    }
+    aiChar.classList.add('pull-anim-ai');
+
+    setTimeout(() => {
+        aiChar.classList.remove('pull-anim-ai');
+    }, 100);
 }
 
 function gameLoop() {
@@ -362,8 +370,8 @@ function gameLoop() {
 
     updateAI();
 
-    const netForce = aiPower - humanPower;
-    ropePos += netForce * 0.5;
+    let netForce = aiPower - humanPower;
+    ropePos += netForce * 0.35;
 
     humanPower *= friction;
     aiPower *= friction;
@@ -375,7 +383,7 @@ function gameLoop() {
     }
 
     updateUI();
-    checkWin();
+    checkRoundWin();
 
     animationId = requestAnimationFrame(gameLoop);
 }
@@ -383,50 +391,84 @@ function gameLoop() {
 function updateUI() {
     rope.style.transform = `translateX(${-ropePos * 5}px)`;
 
-    const tension = Math.min(1.2, 1 + (Math.abs(humanPower + aiPower) * 0.01));
+    const tension = Math.min(1.2, 1 + Math.abs(humanPower + aiPower) * 0.01);
     rope.style.transform += ` scaleX(${tension})`;
 
-    progressFill.style.left = `${50 + (ropePos / 2)}%`;
+    let progress = 50 + (ropePos / 2);
+    progress = Math.max(0, Math.min(100, progress));
+
+    progressFill.style.left = `${progress}%`;
 }
 
-function checkWin() {
+function checkRoundWin() {
     if (ropePos <= -100) {
-        endMatch('human');
+        endRound('human');
     } else if (ropePos >= 100) {
-        endMatch('ai');
+        endRound('ai');
     }
 }
 
-function endMatch(winner) {
+function endRound(winner) {
     gameState = 'ended';
-
     cancelAnimationFrame(animationId);
-
-    const overlay = document.getElementById('result-overlay');
-    const winText = document.getElementById('winner-text');
 
     if (winner === 'human') {
         scores.human++;
-        winText.innerText = "HUMAN WINS";
-        winText.style.color = "var(--primary)";
         playSound(600, 'triangle', 0.5, 0.2);
     } else {
         scores.ai++;
-        winText.innerText = "AI WINS";
-        winText.style.color = "var(--secondary)";
         playSound(200, 'sawtooth', 0.5, 0.2);
     }
 
     document.getElementById('player-score').innerText = scores.human;
     document.getElementById('ai-score').innerText = scores.ai;
 
-    overlay.style.display = 'flex';
-
-    if scores.human==5:
-      break;
+    if (scores.human === winningScore || scores.ai === winningScore) {
+        showFinalWinner();
+    } else {
+        showRoundWinner(winner);
+    }
 }
 
-// Controls
+function showRoundWinner(winner) {
+    const overlay = document.getElementById('result-overlay');
+    const winText = document.getElementById('winner-text');
+
+    if (winner === 'human') {
+        winText.innerText = "HUMAN WON THIS ROUND";
+        winText.style.color = "var(--primary)";
+    } else {
+        winText.innerText = "AI WON THIS ROUND";
+        winText.style.color = "var(--secondary)";
+    }
+
+    document.querySelector('#result-overlay .btn').innerText = "Next Round";
+    document.querySelector('#result-overlay .btn').onclick = resetRound;
+
+    overlay.style.display = 'flex';
+}
+
+function showFinalWinner() {
+    const overlay = document.getElementById('result-overlay');
+    const winText = document.getElementById('winner-text');
+
+    if (scores.human === winningScore) {
+        winText.innerText = "🏆 HUMAN WON THE MATCH!";
+        winText.style.color = "var(--primary)";
+    } else {
+        winText.innerText = "🤖 AI WON THE MATCH!";
+        winText.style.color = "var(--secondary)";
+    }
+
+    document.querySelector('#result-overlay .btn').innerText = "Play Again";
+    document.querySelector('#result-overlay .btn').onclick = () => {
+        document.getElementById('result-overlay').style.display = 'none';
+        document.getElementById('menu-overlay').style.display = 'flex';
+    };
+
+    overlay.style.display = 'flex';
+}
+
 window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
         e.preventDefault();
